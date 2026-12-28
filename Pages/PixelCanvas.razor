@@ -1,0 +1,109 @@
+@using Blazor.Extensions
+@using Blazor.Extensions.Canvas
+@using Blazor.Extensions.Canvas.Canvas2D
+@inject IJSRuntime JsRuntime;
+
+<div style="width: @(Grid.Width * CellSize)px; line-height: 0; outline: 1px solid gray; touch-action: none"
+     @onpointerdown="PaintAsync" @onpointermove="PaintAsync"
+     @onpointerup="ReleaseStroke" @onpointerleave="ReleaseStroke" @onpointercancel="ReleaseStroke">
+    <BECanvas @ref="_canvas"
+              Width="@(Grid.Width * CellSize)"
+              Height="@(Grid.Height * CellSize)" />
+</div>
+
+
+@code {
+    private BECanvasComponent _canvas = default!;
+    private Canvas2DContext? _context;
+
+    private bool mouse_is_pressed = false;
+    private int old_mouse_x = 0;
+    private int old_mouse_y = 0;
+
+    [Parameter, EditorRequired] public PixelGrid Grid { get; set; } = default!;
+    [Parameter] public string Color { get; set; } = "#000000";
+    [Parameter] public int CellSize { get; set; } = 20;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        this._context = await _canvas.CreateCanvas2DAsync();
+        await JsRuntime.InvokeAsync<object>("initRenderJS", DotNetObjectReference.Create(this));
+
+        await RedrawAsync();
+    }
+
+    private async Task PaintAsync(PointerEventArgs e)
+    {
+        if (_context is null || (e.Buttons & 1) == 0) return;
+
+        int x = (int)Math.Floor(e.OffsetX / CellSize);
+        int y = (int)Math.Floor(e.OffsetY / CellSize);
+
+        if (mouse_is_pressed) {
+            // draw line between old_mouse and current location
+            await DrawLine(old_mouse_x, old_mouse_y, x, y);
+        } else {
+            mouse_is_pressed = true;
+            // first press; only draw current pixel
+            
+            Grid.Pixels[x, y] = Color;
+            await DrawCellAsync(x, y);
+        }
+
+        old_mouse_x = x;
+        old_mouse_y = y;
+        
+    }
+
+    private void ReleaseStroke() 
+    {
+        mouse_is_pressed = false;
+    }
+
+    public async Task RedrawAsync()
+    {
+        if (_context is null) return;
+
+        await _context.BeginBatchAsync();
+
+        for (int x = 0; x < Grid.Width; x++)
+            for (int y = 0; y < Grid.Height; y++)
+                await DrawCellAsync(x, y);
+
+        await _context.EndBatchAsync();
+    }
+
+    private async Task DrawLine(int x0, int y0, int x1, int y1)
+    {
+        int dx = Math.Abs(x1 - x0);
+        int sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.Abs(y1 - y0);
+        int sy = y0 < y1 ? 1 : -1;
+
+        int error = dx + dy;
+
+        while (true) {
+            Grid.Pixels[x0, y0] = Color;
+            await DrawCellAsync(x0, y0);
+
+            int e2 = error * 2;
+            if (e2 >= dy) {
+                if (x0 == x1)
+                    break;
+                error += dy;
+                x0 += sx; // move by x
+            } else if (e2 <= dx) {
+                if (y0 == y1)
+                    break;
+                error += dx;
+                y0 += sy;
+            }
+        }
+    }
+
+    private async Task DrawCellAsync(int x, int y)
+    {
+        await _context!.SetFillStyleAsync(Grid.Pixels[x, y]);
+        await _context.FillRectAsync(x * CellSize, y * CellSize, CellSize, CellSize);
+    }
+}

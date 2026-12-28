@@ -1,0 +1,9 @@
+﻿@page "/"
+
+<input type="color" @bind="_color" />
+<PixelCanvas Grid="_grid" Color="@_color" CellSize="20" />
+
+@code {
+    private readonly PixelGrid _grid = new(16, 16);
+    private string _color = "#000000";
+}
