@@ -1,0 +1,6 @@
+@PixelNet.Server_HostAddress = http://localhost:5190
+
+GET {{PixelNet.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PixelNet.Client/PixelNet.Client.csproj" />
+  <Project Path="PixelNet.Server/PixelNet.Server.csproj" />
+</Solution>
