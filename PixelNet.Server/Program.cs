@@ -1,4 +1,10 @@
+using Microsoft.EntityFrameworkCore;
+using PixelNet.Shared;
+
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<PixelDB>(opt => opt.UseInMemoryDatabase("PixelDB"));
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -14,31 +20,24 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// db passed bc registered earlier
+app.MapGet("/images", async (PixelDB db) => await db.Images.ToListAsync()); // async bc query might take a while
 
-app.MapGet("/weatherforecast", () =>
+app.MapGet("/images/{id}", async (int id, PixelDB db) =>
+    (await db.Images.FindAsync(id) is ImageData image)
+        ? Results.Ok(image)
+        : Results.NotFound() // 404 response
+);
+
+app.MapPost("/images", async (ImageData image, PixelDB db) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    image = image with { Id = 0 }; // records are immutable
+    db.Images.Add(image);
+    await db.SaveChangesAsync();
+    return Results.Created("/images/{image.id}", image);
+});
 
 app.MapStaticAssets(); // serves static assets such as css and js
 app.MapFallbackToFile("index.html"); // use index.html for address such as /
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

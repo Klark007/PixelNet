@@ -1,6 +1,25 @@
-@PixelNet.Server_HostAddress = http://localhost:5190
+@Server_HostAddress = http://localhost:5190
 
-GET {{PixelNet.Server_HostAddress}}/weatherforecast/
+GET {{Server_HostAddress}}/images/
 Accept: application/json
 
-###
+### Request image
+
+GET {{Server_HostAddress}}/images/1
+Accept: application/json
+
+### Create an image
+POST {{Server_HostAddress}}/images
+Content-Type: application/json
+Accept: application/json
+
+{
+  "id": 0,
+  "name": "Checkerboard",
+  "width": 2,
+  "height": 2,
+  "pixels": [
+    "#000000", "#ffffff",
+    "#ffffff", "#000000"
+  ]
+}
